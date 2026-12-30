@@ -210,7 +210,7 @@ function Axis({ plan, view, horizon, now, pointed, fixed, onAct }: Props & { hor
           return (
             <span key={day} className={classes.filter(Boolean).join(' ')} style={span(day, day + 1, horizon)}>
               <span>{day === 0 ? 'Today' : weekday}</span>
-              <span>{date === '1' && width / horizon > 36 ? `1 ${month}` : date}</span>
+              <span>{date === '1' && width / horizon > 32 ? `1 ${month}` : date}</span>
             </span>
           );
         })}
@@ -406,7 +406,7 @@ function Trail({ lane, before, n, horizon }: { lane: Lane; before?: number; n: n
   return (
     <span
       key={`${n}-${longer}`}
-      className={`trail ${longer ? 'is-longer' : 'is-shorter'}${right / horizon > 0.82 ? ' is-flipped' : ''}`}
+      className={`trail ${longer ? 'is-longer' : 'is-shorter'}${lane.covered ? ' is-fine' : ''}${right / horizon > 0.82 ? ' is-flipped' : ''}`}
       style={span(Math.min(from, to), right, horizon)}
     >
       <span className="delta">

@@ -1337,6 +1337,10 @@ h1 {
   color: var(--coral-ink);
   transform-origin: right;
 }
+/* Shorter is no problem while it still reaches the next truck. */
+.trail.is-shorter.is-fine {
+  color: var(--ink-soft);
+}
 
 .trail.is-shorter::before {
   right: auto;
