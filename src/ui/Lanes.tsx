@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Outcome, type TruckId, daysFor, lasts, moveTruck, pullRow, unitsOf } from '../state/actions';
 import type { Change } from '../state/usePlanner';
 import { dateOfDay, dayLabel, lastDayOf } from '../engine/calendar';
@@ -156,9 +156,13 @@ function Weeks({ plan, horizon }: { plan: Plan; horizon: number }) {
 function Axis({ plan, view, horizon, now, pointed, fixed, onAct }: Props & { horizon: number; now: number | null; pointed: number | null }) {
   const days = Array.from({ length: Math.ceil(horizon) }, (_, day) => day);
   const marked = now ?? pointed;
+  const [track, width] = useWidth();
+  const lands = [...plan.arrivals.map((arrival) => arrivalDay(view, arrival.id)), plan.landDay, plan.nextDay];
+  /** Pixels between this truck and the one before it: the room for its name. */
+  const roomFor = (day: number) => ((day - Math.max(...lands.filter((other) => other < day))) / horizon) * width;
   return (
     <div className="axis">
-      <div className="axis-track">
+      <div className="axis-track" ref={track}>
         {plan.arrivals.map((arrival) => (
           <Marker
             key={arrival.id}
@@ -167,12 +171,34 @@ function Axis({ plan, view, horizon, now, pointed, fixed, onAct }: Props & { hor
             day={arrivalDay(view, arrival.id)}
             horizon={horizon}
             name="On its way"
+            short=""
+            room={roomFor(arrivalDay(view, arrival.id))}
             fixed={fixed}
             onAct={onAct}
           />
         ))}
-        <Marker plan={plan} which="land" day={plan.landDay} horizon={horizon} name={`This ${plan.vehicle.kind}`} fixed={fixed} onAct={onAct} />
-        <Marker plan={plan} which="next" day={plan.nextDay} horizon={horizon} name="Next truck" fixed={fixed} onAct={onAct} />
+        <Marker
+          plan={plan}
+          which="land"
+          day={plan.landDay}
+          horizon={horizon}
+          name={`This ${plan.vehicle.kind}`}
+          short="This"
+          room={roomFor(plan.landDay)}
+          fixed={fixed}
+          onAct={onAct}
+        />
+        <Marker
+          plan={plan}
+          which="next"
+          day={plan.nextDay}
+          horizon={horizon}
+          name="Next truck"
+          short="Next"
+          room={roomFor(plan.nextDay)}
+          fixed={fixed}
+          onAct={onAct}
+        />
         <span className="safe-name" style={span(view.needDay, view.oldDay, horizon)}>
           <b>
             End <span className="wide-only">every row </span>here
@@ -184,7 +210,7 @@ function Axis({ plan, view, horizon, now, pointed, fixed, onAct }: Props & { hor
           return (
             <span key={day} className={classes.filter(Boolean).join(' ')} style={span(day, day + 1, horizon)}>
               <span>{day === 0 ? 'Today' : weekday}</span>
-              <span>{date === '1' ? `1 ${month}` : date}</span>
+              <span>{date === '1' && width / horizon > 36 ? `1 ${month}` : date}</span>
             </span>
           );
         })}
@@ -193,8 +219,42 @@ function Axis({ plan, view, horizon, now, pointed, fixed, onAct }: Props & { hor
   );
 }
 
-function Marker(props: { plan: Plan; which: TruckId; day: number; horizon: number; name: string; fixed: boolean; onAct: Props['onAct'] }) {
-  const { plan, which, day, horizon, name, fixed, onAct } = props;
+function useWidth() {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    setWidth(box.current.clientWidth);
+    const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  return [box, width] as const;
+}
+
+/** As much of a truck's name as fits: the whole name, one word, or only the picture. */
+function nameThatFits(name: string, short: string, room: number): { text: string; picture: boolean } {
+  const textWidth = (text: string) => text.length * 6.8;
+  if (textWidth(name) + 50 <= room) return { text: name, picture: true };
+  if (short && textWidth(short) + 50 <= room) return { text: short, picture: true };
+  if (short && textWidth(short) + 16 <= room) return { text: short, picture: false };
+  return { text: '', picture: true };
+}
+
+interface MarkerProps {
+  plan: Plan;
+  which: TruckId;
+  day: number;
+  horizon: number;
+  name: string;
+  short: string;
+  room: number;
+  fixed: boolean;
+  onAct: Props['onAct'];
+}
+
+function Marker({ plan, which, day, horizon, name, short, room, fixed, onAct }: MarkerProps) {
+  const shown = nameThatFits(name, short, room);
   const drag = useRef<{ x: number; perDay: number; day: number; key: string } | null>(null);
   const [from, to] = daysFor(plan, which);
   const kind = typeof which === 'string' ? which : 'coming';
@@ -233,11 +293,8 @@ function Marker(props: { plan: Plan; which: TruckId; day: number; horizon: numbe
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
     >
-      <span className="marker-name">
-        {name.split(' ')[0]}
-        <span className="wide-only"> {name.split(' ').slice(1).join(' ')}</span>
-      </span>
-      <TruckIcon />
+      {shown.text && <span className="marker-name">{shown.text}</span>}
+      {shown.picture && <TruckIcon />}
     </button>
   );
 }
@@ -272,9 +329,12 @@ function Row(props: RowProps) {
       onPointerEnter={() => onHot(size.id)}
       onPointerLeave={() => onHot(null)}
     >
-      <button type="button" className="label" onClick={() => onOpenSize(size.id)} aria-label={`Size ${size.id}: ${statusOf(plan, view, lane).text}. Open.`}>
+      <button type="button" className="label" onClick={() => onOpenSize(size.id)}>
         <Kiwi size={size} />
-        <b className="label-size">{size.id}</b>
+        <b className="label-size">
+          <span className="spoken">Size </span>
+          {size.id}
+        </b>
         <span className="label-words">
           <span className="label-sales">{Math.round(lane.perDay)} a day</span>
           <Status plan={plan} view={view} lane={lane} />
@@ -335,7 +395,7 @@ function BlockShape({ block, horizon, isNew }: { block: Block; horizon: number; 
 
 /** An arrow from where the row used to end to where it ends now. */
 function Trail({ lane, before, n, horizon }: { lane: Lane; before?: number; n: number; horizon: number }) {
-  if (before === undefined) return null;
+  if (before === undefined || lane.idle) return null;
   const from = Math.min(before, horizon);
   const to = Math.min(lane.reach, horizon);
   const days = lane.reach - before;

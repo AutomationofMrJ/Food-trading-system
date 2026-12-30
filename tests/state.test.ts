@@ -181,13 +181,21 @@ describe('storage', () => {
     expect(openPlan('2026-12-31').plan).toEqual(createDemo('2026-12-31'));
     savePlan(own());
     const { plan, notice } = openPlan('2027-01-02');
-    expect(notice).toMatch(/Moved to Sat 2 Jan.*since Wed 30 Dec/);
+    expect(notice).toBe('Moved to Sat 2 Jan, minus the sales you expected. Do a quick count.');
     expect(plan.today).toBe('2027-01-02');
     expect(plan.landDay).toBe(3);
     // Three days of sales are gone, and the truck of 1 January has landed.
     const before = laneOf(derive(own()), '30').reach;
     expect(laneOf(derive(plan), '30').reach).toBeCloseTo(before - 3, 1);
     expect(plan.arrivals).toHaveLength(0);
+  });
+
+  it('says so when it counts a truck as landed that you never marked as ordered', () => {
+    savePlan(own());
+    const { plan, notice } = openPlan('2027-01-20');
+    expect(plan.pallets).toEqual([]);
+    expect(notice).toMatch(/Your planned truck counts as landed/);
+    expect(plan.landDay).toBeGreaterThan(0);
   });
 
   it('survives broken or old data, and no storage at all', () => {

@@ -16,6 +16,7 @@ interface Props {
 
 /** What each grower has ready. Tap a stack and one pallet goes on the truck. */
 export function Growers({ plan, view, hot, onHot, onLoad, onPreview, onToggleGrower }: Props) {
+  const hasFruit = Object.values(view.world.ready).some((ready) => Object.values(ready).some((pallets) => pallets > 0));
   return (
     <section
       className="zone growers"
@@ -69,7 +70,7 @@ export function Growers({ plan, view, hot, onHot, onLoad, onPreview, onToggleGro
           ))}
         </div>
       ))}
-      <p className="zone-foot">Tap a stack to load one pallet.</p>
+      <p className="zone-foot">{hasFruit ? 'Tap a stack to load one pallet.' : 'What your growers have ready shows up here.'}</p>
     </section>
   );
 }

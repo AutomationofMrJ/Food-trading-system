@@ -3,7 +3,7 @@ import { CloseIcon } from './icons';
 
 /** Slides over the growers, so the truck and the rows stay in view while you change things. */
 export function Panel({ name, title, onClose, children }: { name: string; title: ReactNode; onClose: () => void; children: ReactNode }) {
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -22,7 +22,7 @@ export function Panel({ name, title, onClose, children }: { name: string; title:
     };
   }, []);
   return (
-    <aside ref={panel} className="panel" role="dialog" aria-label={name} tabIndex={-1}>
+    <div ref={panel} className="panel" role="dialog" aria-label={name} tabIndex={-1}>
       <div className="panel-head">
         {title}
         <button type="button" className="tool" onClick={onClose} aria-label="Close">
@@ -30,7 +30,7 @@ export function Panel({ name, title, onClose, children }: { name: string; title:
         </button>
       </div>
       {children}
-    </aside>
+    </div>
   );
 }
 

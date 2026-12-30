@@ -27,7 +27,13 @@ export function GoalDials(props: { goals: Goals; topic: Topic | null; onTopic: (
             <KiwiDial part={ok ? 1 : of > 0 ? done / of : 0} done={ok} />
             <b>{goal.name}</b>
             <span>
-              {done} of {of} <i className="wide-only">{goal.unit}</i>
+              {of > 0 ? (
+                <>
+                  {done} of {of} <i className="wide-only">{goal.unit}</i>
+                </>
+              ) : (
+                'no sales yet'
+              )}
             </span>
           </button>
         );

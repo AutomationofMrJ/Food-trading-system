@@ -225,6 +225,16 @@ button:disabled {
   position: absolute;
 }
 
+/* For screen readers only. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .app {
   min-height: 100vh;
   display: flex;
@@ -856,8 +866,7 @@ h1 {
   padding: 1.5px;
   transition:
     left 320ms var(--ease),
-    top 320ms var(--ease),
-    opacity 160ms;
+    top 320ms var(--ease);
 }
 
 .pallet > .pallet-top {
@@ -869,8 +878,16 @@ h1 {
   filter: brightness(1.12);
 }
 
-.pallet.is-dim {
-  opacity: 0.42;
+/* The others step back, but you can still read them. */
+.pallet.is-dim .pallet-top {
+  border-color: color-mix(in srgb, var(--wood) 40%, var(--floor));
+}
+.pallet.is-dim .pallet-part {
+  background-color: color-mix(in srgb, var(--shade) 38%, var(--floor));
+}
+.pallet.is-dim .sticker {
+  background: color-mix(in srgb, var(--sticker) 62%, var(--floor));
+  color: color-mix(in srgb, var(--on-sticker) 78%, var(--floor));
 }
 
 .pallet.has-room > .pallet-top {
@@ -1229,8 +1246,7 @@ h1 {
 }
 .block.is-swap {
   --fill: color-mix(in srgb, var(--shade) 45%, var(--paper));
-  display: grid;
-  place-items: center;
+  z-index: 1;
 }
 .block.is-new {
   opacity: 0.62;
@@ -1240,8 +1256,10 @@ h1 {
 }
 
 .block .sticker {
-  position: relative;
-  margin-bottom: 6px;
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 50%;
+  translate: -50% -50%;
 }
 
 .old {
@@ -2279,9 +2297,6 @@ td select {
   .day:not(.is-monday):not(.is-today):not(.is-marked) span:first-child {
     visibility: hidden;
   }
-  .marker:not(.of-coming) .wide-only {
-    display: none;
-  }
 }
 
 @media (max-width: 1279px) {
@@ -2528,9 +2543,6 @@ td select {
   }
   .marker .icon {
     width: 24px;
-  }
-  .marker.of-coming .marker-name {
-    display: none;
   }
   .legend {
     padding-inline: 12px;

@@ -49,9 +49,11 @@ export function openPlan(today = toIso(new Date())): Opened {
   if (!isPlan(saved)) return { plan: createDemo(today), notice: null };
   if (saved.today === today) return { plan: saved, notice: null };
   if (saved.sample || saved.today > today) return { plan: createDemo(today), notice: null };
+  const plan = moveTo(saved, today);
+  const landed = saved.pallets.length > 0 && plan.pallets.length === 0;
   return {
-    plan: moveTo(saved, today),
-    notice: `Moved to ${dayLabel(today, 0)}. Expected sales since ${dayLabel(saved.today, 0)} are taken off your stock. Check it with a quick count.`,
+    plan,
+    notice: `Moved to ${dayLabel(today, 0)}, minus the sales you expected.${landed ? ` Your planned ${saved.vehicle.kind} counts as landed.` : ''} Do a quick count.`,
   };
 }
 

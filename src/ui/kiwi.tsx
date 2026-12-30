@@ -87,7 +87,7 @@ export function Sticker({ size, className = '' }: { size: SizeId; className?: st
 /** A pallet seen from above. Two sizes on it show as two halves. */
 export function PalletTop({ parts, pack, plain = false }: { parts: Part[]; pack: PackId; plain?: boolean }) {
   return (
-    <span className={`pallet-top${pack === 'box' ? ' of-boxes' : ''}`}>
+    <span className={`pallet-top${pack === 'box' ? ' of-boxes' : ''}`} aria-hidden="true">
       {parts.map((part) => (
         <span key={part.size} className="pallet-part" style={{ '--shade': shadeOf(part.size), flexGrow: part.layers } as CSSProperties}>
           {!plain && <Sticker size={part.size} />}
