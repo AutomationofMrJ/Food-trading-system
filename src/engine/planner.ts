@@ -3,6 +3,7 @@ import { type View, derive, laneOf } from './derive';
 import type { Block, Lane } from './lanes';
 import {
   type LoadResult,
+  type Refusal,
   freeLayersOf,
   growersWith,
   openPalletFor,
@@ -11,6 +12,7 @@ import {
   put,
   rebuild,
   sizeOf,
+  takeOff,
 } from './load';
 import type { GrowerId, Pallet, Plan, SizeId } from './types';
 
@@ -54,6 +56,42 @@ export function loadNext(plan: Plan, size: SizeId, grower?: GrowerId): LoadResul
   if ('refused' in full || !outcome(full.plan, size).old) return full;
   const half = put(plan, view.world, size, pack.layers / 2, grower);
   return 'plan' in half && !outcome(half.plan, size).old ? half : full;
+}
+
+/** Take the last pallet of a size off again. On a shared pallet only its own layers go. */
+export function unloadLast(plan: Plan, size: SizeId): Plan {
+  const last = lastLoaded(laneOf(derive(plan), size));
+  const pallet = plan.pallets.find((p) => p.id === last?.palletId);
+  return pallet ? rebuild(plan, pallet.id, pallet.parts.filter((part) => part.size !== size)) : plan;
+}
+
+/** Load or take off pallets until the row of a size ends as near to `day` as whole pallets allow. */
+export function pullTo(start: Plan, size: SizeId, day: number): { plan: Plan; refused?: Refusal } {
+  const reachOf = (plan: Plan) => laneOf(derive(plan), size).reach;
+  let plan = start;
+  let reach = reachOf(start);
+  const longer = day > reach;
+  for (let guard = 0; guard < 60; guard++) {
+    const result: LoadResult | Plan = longer ? loadNext(plan, size) : unloadLast(plan, size);
+    if ('refused' in result) return { plan, refused: result.refused };
+    const next = 'plan' in result ? result.plan : result;
+    if (next === plan) break;
+    const after = reachOf(next);
+    // Snap to the nearest end: past the middle of a pallet means you want it.
+    const middle = Math.min(reach, after) + Math.abs(after - reach) / 2;
+    if (longer ? day < middle : day > middle) break;
+    plan = next;
+    reach = after;
+  }
+  return { plan };
+}
+
+/** Leave a grower out, or let them join again. Their pallets come off the truck. */
+export function skipGrower(plan: Plan, grower: GrowerId, skip: boolean): Plan {
+  const skipped = plan.skipped.filter((id) => id !== grower);
+  if (!skip) return { ...plan, skipped };
+  const theirs = plan.pallets.filter((pallet) => pallet.grower === grower).map((pallet) => pallet.id);
+  return { ...takeOff(plan, ...theirs), skipped: [...skipped, grower] };
 }
 
 /** Best size to finish a half-empty pallet with: one that still runs short, else the quickest seller. */
@@ -196,17 +234,18 @@ export interface Goals {
 
 /** The whole job in three goals: no empty shelf, no empty spot, no old fruit. */
 export function goalsOf(plan: Plan, view = derive(plan)): Goals {
-  const { lanes, load } = view;
-  const covered = lanes.filter((lane) => lane.covered).length;
-  const fresh = lanes.filter((lane) => lane.oldCases === 0).length;
+  const { load } = view;
+  const lanes = view.lanes.filter((lane) => !lane.idle);
+  const coveredOk = lanes.length > 0 && lanes.every((lane) => lane.covered);
+  const freshOk = lanes.length > 0 && lanes.every((lane) => lane.oldCases === 0);
   const booked = overbookedOf(plan, view.left).length === 0;
   // An empty spot is fine when anything you put there would get too old.
   const full = load.used > 0 && load.open.length === 0 && booked && (load.full || extras(plan, view).length === 0);
   return {
-    covered: { done: covered, of: lanes.length, ok: covered === lanes.length },
+    covered: { done: lanes.filter((lane) => lane.covered).length, of: lanes.length, ok: coveredOk },
     full: { done: load.used, of: load.used + load.free, ok: full },
-    fresh: { done: fresh, of: lanes.length, ok: fresh === lanes.length },
-    met: Number(covered === lanes.length) + Number(full) + Number(fresh === lanes.length),
+    fresh: { done: lanes.filter((lane) => lane.oldCases === 0).length, of: lanes.length, ok: freshOk },
+    met: Number(coveredOk) + Number(full) + Number(freshOk),
   };
 }
 

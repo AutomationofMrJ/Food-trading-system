@@ -64,6 +64,8 @@ export interface Lane {
   ghosts: Ghost[];
   oldCases: number;
   covered: boolean;
+  /** Nobody buys this size and there is none of it. It does not count for the goals. */
+  idle: boolean;
 }
 
 interface Unit extends Omit<Block, 'start' | 'end' | 'oldFrom' | 'oldCases'> {
@@ -255,6 +257,7 @@ export function lanesOf(plan: Plan, world: World): Lane[] {
       ghosts: missingCases > 0 ? ghostsFor(size, late[0].start, missingCases, flow, oldDay) : [],
       oldCases: blocks.reduce((sum, block) => sum + block.oldCases, 0),
       covered: (early.length === 0 || told.early) && (late.length === 0 || told.late),
+      idle: blocks.length === 0 && demand.every((cases) => cases === 0),
     };
   });
 }

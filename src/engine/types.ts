@@ -106,6 +106,8 @@ export interface Plan {
   arrivals: Arrival[];
   customers: Customer[];
   growers: Grower[];
+  /** Growers you leave out this time. One pick-up less, but also less to choose from. */
+  skipped: GrowerId[];
   vehicle: Vehicle;
   /** Day the truck you are building lands. */
   landDay: number;

@@ -64,8 +64,9 @@ export function orderText(plan: Plan, order: GrowerOrder): string {
     `Please load for us, to land on ${dayLabel(plan.today, plan.landDay)}:`,
     ...order.full.map((line) => `- Size ${line.size}: ${count(line.pallets, 'pallet')} (${line.cases} x ${line.pack})`),
     ...order.mixed.map((line) => {
-      const parts = line.parts.map((part) => `size ${part.size} ${part.layers} layers (${part.cases})`).join(' + ');
-      return `- ${line.parts.length > 1 ? 'Mixed' : 'Part'} pallet, ${line.pack}: ${parts}`;
+      const parts = line.parts.map((part) => `${part.layers} layers of ${part.size}`).join(' + ');
+      const cases = line.parts.reduce((sum, part) => sum + part.cases, 0);
+      return `- ${line.parts.length > 1 ? 'Mixed pallet' : 'Part of a pallet'}: ${parts} (${cases} x ${line.pack})`;
     }),
     '',
     `Total: ${count(order.pallets.length, 'pallet')}, ${order.cases} cases, ${(order.kgNet / 1000).toFixed(1)} t of fruit.`,

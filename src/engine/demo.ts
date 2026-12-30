@@ -56,6 +56,7 @@ export function createDemo(today: string): Plan {
         ready: { '23': 1, '25': 2, '27': 3, '30': 3, '33': 2, '36': 2, '39': 1, '42': 1 },
       },
     ],
+    skipped: [],
     vehicle: TRUCK,
     landDay: 6,
     nextDay: 12,

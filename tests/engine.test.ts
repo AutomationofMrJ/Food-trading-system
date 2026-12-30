@@ -5,43 +5,36 @@ import { type Advice, advise, palletsText } from '../src/engine/coach';
 import { createDemo } from '../src/engine/demo';
 import { derive, laneOf } from '../src/engine/derive';
 import { Flow } from '../src/engine/flow';
-import { casesOf, freeLayersOf, layersOf, leftOf, put, sizeOf, takeOff } from '../src/engine/load';
+import { casesOf, freeLayersOf, layersOf, leftOf, put, sizeOf } from '../src/engine/load';
 import { orderText, ordersOf } from '../src/engine/order';
-import { extras, fillGaps, finishPallet, goalsOf, loadNext, saveOld, standIns, swap, tell, topUp } from '../src/engine/planner';
+import {
+  extras,
+  fillGaps,
+  goalsOf,
+  loadNext,
+  pullTo,
+  saveOld,
+  skipGrower,
+  standIns,
+  swap,
+  topUp,
+  unloadLast,
+} from '../src/engine/planner';
 import { LEVELS } from '../src/engine/practice';
 import { moveTo, order } from '../src/engine/time';
 import type { Plan } from '../src/engine/types';
+import { follow as followStep } from '../src/state/actions';
 
 const TODAY = '2026-12-30'; // a Wednesday
 const demo = () => createDemo(TODAY);
 const empty = (): Plan => ({ ...demo(), pallets: [] });
 
 /** Do what the coach's first button does. */
-export function follow(plan: Plan, advice: Advice): Plan {
+function follow(plan: Plan, advice: Advice): Plan {
   const step = advice.steps[0]?.step;
-  if (!step) return plan;
-  switch (step.do) {
-    case 'fill':
-      return fillGaps(plan);
-    case 'topUp':
-      return topUp(plan);
-    case 'finish':
-      return finishPallet(plan, step.palletId);
-    case 'swap':
-      return swap(plan, step.size, step.use, step.until);
-    case 'takeOff':
-      return takeOff(plan, ...step.palletIds);
-    case 'tell':
-      return tell(plan, step.when, step.sizes);
-    case 'trade': {
-      const result = loadNext(takeOff(plan, step.palletId), step.size);
-      return 'plan' in result ? result.plan : plan;
-    }
-    case 'extraSale':
-      return { ...plan, extraSales: [...plan.extraSales, { size: step.size, day: step.day, cases: step.cases }] };
-    case 'order':
-      return plan;
-  }
+  if (!step || step.do === 'order' || step.do === 'numbers') return plan;
+  const outcome = followStep(plan, step);
+  return 'plan' in outcome ? outcome.plan : plan;
 }
 
 describe('calendar', () => {
@@ -410,6 +403,52 @@ it('keeps pallet facts consistent', () => {
     expect(freeLayersOf(plan, pallet)).toBeGreaterThanOrEqual(0);
     expect(layersOf(pallet)).toBeGreaterThan(0);
   }
+});
+
+describe('pulling a row', () => {
+  const pallets30 = (plan: Plan) => plan.pallets.filter((pallet) => pallet.parts[0].size === '30').length;
+
+  it('snaps to whole pallets, forward and back', () => {
+    const start = demo();
+    const { reach } = laneOf(derive(start), '30');
+    const oneLonger = laneOf(derive(pullTo(start, '30', reach + 1).plan), '30').reach;
+    expect(pullTo(start, '30', reach + 0.1).plan).toBe(start);
+    expect(oneLonger).toBeGreaterThan(reach);
+
+    const far = pullTo(start, '30', 14).plan;
+    expect(Math.abs(laneOf(derive(far), '30').reach - 14)).toBeLessThan(0.7);
+    expect(pallets30(pullTo(far, '30', reach).plan)).toBe(pallets30(start));
+  });
+
+  it('never goes below what is already bought', () => {
+    const { plan } = pullTo(demo(), '30', 0);
+    expect(pallets30(plan)).toBe(0);
+    expect(laneOf(derive(plan), '30').reach).toBeGreaterThan(0);
+  });
+
+  it('says why it stops', () => {
+    expect(pullTo(demo(), '27', 60).refused).toBe('none-left');
+    const full = topUp(fillGaps(demo()));
+    expect(pullTo(full, '30', 60).refused).toBe('too-heavy');
+  });
+
+  it('takes only its own layers off a shared pallet', () => {
+    const start = LEVELS[2].create(TODAY);
+    const shared = fillGaps(start);
+    const mixed = shared.pallets.find((pallet) => pallet.parts.length === 2)!;
+    const after = unloadLast(shared, '23').pallets.find((pallet) => pallet.id === mixed.id)!;
+    expect(after.parts.map((part) => part.size)).toEqual(['25']);
+  });
+});
+
+describe('leaving a grower out', () => {
+  it('takes their pallets off and stops loading from them', () => {
+    const plan = topUp(fillGaps(skipGrower(demo(), 'eleni', true)));
+    expect(plan.pallets.length).toBeGreaterThan(0);
+    expect(plan.pallets.every((pallet) => pallet.grower === 'nikos')).toBe(true);
+    const back = topUp(fillGaps(skipGrower(plan, 'eleni', false)));
+    expect(back.pallets.some((pallet) => pallet.grower === 'eleni')).toBe(true);
+  });
 });
 
 describe('practice', () => {

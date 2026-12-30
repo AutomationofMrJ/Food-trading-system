@@ -50,6 +50,12 @@ export function cropLossOf(plan: Plan): { grower: GrowerId; name: string; size: 
   return size ? { grower: grower.id, name: grower.name, size } : null;
 }
 
+/** Days a truck on its way is later than planned, in the what-if. It hits the first one to land. */
+export function lateBy(plan: Plan, arrivalId: string): number {
+  const first = [...plan.arrivals].sort((a, b) => a.day - b.day)[0];
+  return plan.whatIf.late !== undefined && first?.id === arrivalId ? LATE_DAYS : 0;
+}
+
 /** Everyday sales of one size, all customers together, in cases. */
 export const salesPerDay = (plan: Plan, size: SizeId): number =>
   plan.customers.reduce((sum, customer) => sum + (customer.perDay[size] ?? 0), 0);
@@ -73,14 +79,14 @@ export function worldOf(plan: Plan): World {
     if (demand[sale.size] && sale.day >= 0 && sale.day < FAR) demand[sale.size][sale.day] += sale.cases;
   }
 
-  const firstArrival = [...plan.arrivals].sort((a, b) => a.day - b.day)[0];
-  const arrivals = plan.arrivals.map((arrival) =>
-    on('late') && arrival === firstArrival ? { ...arrival, day: arrival.day + LATE_DAYS } : arrival,
-  );
+  const arrivals = plan.arrivals.map((arrival) => {
+    const late = lateBy(plan, arrival.id);
+    return late > 0 ? { ...arrival, day: arrival.day + late } : arrival;
+  });
 
   const ready: World['ready'] = {};
   for (const grower of plan.growers) {
-    ready[grower.id] = { ...grower.ready };
+    ready[grower.id] = plan.skipped.includes(grower.id) ? {} : { ...grower.ready };
     if (loss?.grower === grower.id) ready[grower.id][loss.size] = 0;
   }
 

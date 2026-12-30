@@ -18,6 +18,7 @@ export type Step =
   | { do: 'extraSale'; size: SizeId; day: number; cases: number }
   | { do: 'takeOff'; palletIds: string[] }
   | { do: 'tell'; when: 'early' | 'late'; sizes: SizeId[] }
+  | { do: 'numbers' }
   | { do: 'order' };
 
 export interface Advice {
@@ -250,9 +251,33 @@ function freshAdvice(plan: Plan, view: View): Advice | null {
   };
 }
 
+/** Without sales there is nothing to plan for. */
+function startAdvice(view: View): Advice | null {
+  if (view.lanes.some((lane) => lane.demand.some((cases) => cases > 0))) return null;
+  const hasFruit = view.lanes.some((lane) => lane.blocks.length > 0);
+  return {
+    topic: 'covered',
+    text: hasFruit ? 'Now fill in what you sell in a day.' : 'Start with your own numbers.',
+    detail: hasFruit
+      ? 'Then every pallet gets its real length: the days it lasts.'
+      : 'What you have, what you sell in a day, and what your growers have ready. The picture follows.',
+    steps: [{ label: 'Fill in the numbers', step: { do: 'numbers' } }],
+    sizes: [],
+  };
+}
+
 function doneAdvice(plan: Plan, view: View): Advice {
   const { free, locked, used } = view.load;
-  const order: Advice['steps'] = used > 0 ? [{ label: 'See the order', step: { do: 'order' } }] : [];
+  if (used === 0) {
+    return {
+      topic: 'done',
+      text: `You need no ${plan.vehicle.kind} this time.`,
+      detail: `What you have lasts until the next one on ${dayLabel(plan.today, plan.nextDay)}, and more would get too old.`,
+      steps: [],
+      sizes: [],
+    };
+  }
+  const order: Advice['steps'] = [{ label: 'See the order', step: { do: 'order' } }];
   if (free > 0) {
     return {
       topic: 'done',
@@ -276,6 +301,8 @@ function doneAdvice(plan: Plan, view: View): Advice {
 
 /** Advice on one goal, or on the first goal that is not met yet. */
 export function advise(plan: Plan, topic?: Topic, view = derive(plan)): Advice {
+  const start = startAdvice(view);
+  if (start) return start;
   if (topic === 'covered') {
     return (
       coveredAdvice(plan, view) ?? {

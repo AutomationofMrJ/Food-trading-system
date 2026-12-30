@@ -58,6 +58,7 @@ function build(today: string, setup: Setup): Plan {
     arrivals: setup.arrivals ?? [],
     customers,
     growers: Object.entries(setup.ready).map(([id, ready]) => ({ id, ...GROWERS[id], ready })),
+    skipped: [],
     vehicle: { ...TRUCK, name: 'Small truck', rows: setup.rows, maxKg: setup.maxKg ?? TRUCK.maxKg },
     landDay: setup.land,
     nextDay: setup.next,
