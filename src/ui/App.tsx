@@ -224,7 +224,8 @@ export function App() {
           onSample={() => run({ plan: createDemo(toIso(new Date())), text: 'The sample is back.' })}
         />
       ) : (
-        <main className="board" style={{ '--sizes': plan.sizes.length } as CSSProperties}>
+        // Practice and the real plan each get their own board, so nothing flies around when you switch.
+        <main key={level ?? 'plan'} className="board" style={{ '--sizes': plan.sizes.length } as CSSProperties}>
           <Growers
             plan={plan}
             view={view}
